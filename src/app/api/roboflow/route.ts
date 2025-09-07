@@ -1,9 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 
+// Type Roboflow response
+interface RoboflowPrediction {
+  class: string;
+  confidence: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface RoboflowResponse {
+  predictions: RoboflowPrediction[];
+  // tambahkan field lain jika Roboflow mengembalikan data tambahan
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    const file = formData.get("file") as File;
+    const file = formData.get("file") as File | null;
 
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
@@ -21,7 +36,7 @@ export async function POST(req: NextRequest) {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: base64, // ⬅️ Roboflow expects base64 string
+        body: base64,
       }
     );
 
@@ -33,11 +48,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const data = await res.json();
+    // Gunakan type RoboflowResponse
+    const data: RoboflowResponse = await res.json();
     return NextResponse.json(data);
-  } catch (err: any) {
+  } catch (err) {
+    // Type-safe error handling
+    let message = "Unknown error";
+    if (err instanceof Error) message = err.message;
+    else if (typeof err === "string") message = err;
+
     return NextResponse.json(
-      { error: "Server error", details: err.message },
+      { error: "Server error", details: message },
       { status: 500 }
     );
   }
